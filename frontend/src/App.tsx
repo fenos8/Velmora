@@ -27,15 +27,36 @@ const fallbackProducts: Product[] = [
 const categories = ['Все товары', 'Для дома', 'Аксессуары', 'Посуда', 'Канцелярия'];
 const money = (value: number) => new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
 
+function readStoredCart(): Record<number, number> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem('velmora_cart') || '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([id, quantity]) =>
+      /^\\d+$/.test(id) && Number.isInteger(quantity) && Number(quantity) >= 1 && Number(quantity) <= 20
+    ).map(([id, quantity]) => [Number(id), quantity as number]));
+  } catch {
+    return {};
+  }
+}
+
+function readStoredFavorites(): number[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem('velmora_favorites') || '[]');
+    return Array.isArray(value) ? value.filter((id): id is number => Number.isInteger(id) && id > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const [products, setProducts] = useState<Product[]>(fallbackProducts);
   const [apiStatus, setApiStatus] = useState<'loading' | 'connected' | 'fallback'>('loading');
   const [category, setCategory] = useState('Все товары');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('popular');
-  const [cart, setCart] = useState<Record<number, number>>({});
+  const [cart, setCart] = useState<Record<number, number>>(readStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [favorites, setFavorites] = useState<number[]>(readStoredFavorites);
   const [selected, setSelected] = useState<Product | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -59,6 +80,14 @@ export default function App() {
   const [accountMessage, setAccountMessage] = useState('');
   const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
   const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+  useEffect(() => {
+    localStorage.setItem('velmora_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  useEffect(() => {
+    localStorage.setItem('velmora_favorites', JSON.stringify(favorites));
+  }, [favorites]);
 
   useEffect(() => {
     if (!authToken) return;
@@ -229,9 +258,9 @@ export default function App() {
 
   const cartCount = Object.values(cart).reduce((sum, count) => sum + count, 0);
   const cartTotal = products.reduce((sum, p) => sum + p.price * (cart[p.id] || 0), 0);
-  const add = (id: number) => setCart((current) => ({ ...current, [id]: (current[id] || 0) + 1 }));
+  const add = (id: number) => setCart((current) => ({ ...current, [id]: Math.min(20, (current[id] || 0) + 1) }));
   const change = (id: number, delta: number) => setCart((current) => {
-    const next = { ...current, [id]: Math.max(0, (current[id] || 0) + delta) };
+    const next = { ...current, [id]: Math.min(20, Math.max(0, (current[id] || 0) + delta)) };
     if (!next[id]) delete next[id];
     return next;
   });
