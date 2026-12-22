@@ -44,7 +44,8 @@ GitHub Actions runs:
 1. TypeScript type checking.
 2. Frontend component tests with Vitest and Testing Library.
 3. Vite production build.
-4. Backend pytest suite covering catalog, authentication, order ownership, invalid order items, and admin permissions.\n5. Docker Compose configuration validation and frontend/backend image builds.
+4. Backend pytest suite covering catalog, authentication, order ownership, invalid order items, and admin permissions.
+5. Docker Compose configuration validation and frontend/backend image builds.
 
 ## Scope and limitations
 
