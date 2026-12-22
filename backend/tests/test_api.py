@@ -75,3 +75,40 @@ def test_duplicate_registration_is_rejected():
         second = client.post("/api/auth/register", json=payload)
     assert first.status_code == 201
     assert second.status_code == 409
+
+
+
+def test_admin_catalog_management(monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
+    with TestClient(app) as client:
+        auth = client.post("/api/auth/register", json={
+            "name": "Store Admin", "email": "admin@example.com", "password": "secure-pass-123"
+        })
+        headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
+
+        created = client.post("/api/admin/products", headers=headers, json={
+            "name": "Admin product", "category": "Для дома", "price": 1500, "description": "Created in admin"
+        })
+        assert created.status_code == 201
+        product_id = created.json()["id"]
+
+        changed = client.patch(f"/api/admin/products/{product_id}", headers=headers, json={"price": 1750})
+        assert changed.status_code == 200
+        assert changed.json()["price"] == 1750
+
+        orders = client.get("/api/admin/orders", headers=headers)
+        assert orders.status_code == 200
+
+        deleted = client.delete(f"/api/admin/products/{product_id}", headers=headers)
+        assert deleted.status_code == 204
+
+
+def test_regular_user_cannot_access_admin_routes(monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "someone-else@example.com")
+    with TestClient(app) as client:
+        auth = client.post("/api/auth/register", json={
+            "name": "Regular Buyer", "email": "regular-buyer@example.com", "password": "secure-pass-123"
+        })
+        headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
+        response = client.get("/api/admin/orders", headers=headers)
+    assert response.status_code == 403
