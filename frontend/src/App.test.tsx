@@ -16,6 +16,21 @@ describe("Velmora storefront", () => {
     expect(screen.getByText("Керамическая ваза Forma")).toBeTruthy();
   });
 
+  it("persists the cart and favorites across a page reload", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    const firstRender = render(<App />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Добавить в избранное" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /добавить в корзину/i })[0]);
+    await waitFor(() => {
+      expect(JSON.parse(localStorage.getItem("velmora_cart") || "{}")["1"]).toBe(1);
+      expect(JSON.parse(localStorage.getItem("velmora_favorites") || "[]")).toContain(1);
+    });
+    firstRender.unmount();
+    render(<App />);
+    expect(screen.getByRole("button", { name: /в корзине · 1/i })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Убрать из избранного" }).length).toBeGreaterThan(0);
+  });
+
   it("registers a customer and opens the authenticated account", async () => {
     vi.stubGlobal("fetch", vi.fn((url: string) => {
       if (url.includes("/api/auth/me")) {
