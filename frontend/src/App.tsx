@@ -38,6 +38,81 @@ export default function App() {
   const [favorites, setFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Product | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem('velmora_token') || '');
+  const [accountName, setAccountName] = useState('');
+  const [accountMessage, setAccountMessage] = useState('');
+  const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
+  const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\\/$/, '');
+
+  useEffect(() => {
+    if (!authToken) return;
+    fetch(`${apiBase}/api/auth/me`, { headers: { Authorization: `Bearer ${authToken}` } })
+      .then((response) => { if (!response.ok) throw new Error('Session expired'); return response.json(); })
+      .then((user: {name:string}) => setAccountName(user.name))
+      .catch(() => { localStorage.removeItem('velmora_token'); setAuthToken(''); });
+  }, [authToken, apiBase]);
+
+  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAccountMessage('');
+    try {
+      const response = await fetch(`${apiBase}/api/auth/${authMode === 'register' ? 'register' : 'login'}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(authMode === 'register'
+          ? { name: authName, email: authEmail, password: authPassword }
+          : { email: authEmail, password: authPassword }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Не удалось войти');
+      localStorage.setItem('velmora_token', result.access_token);
+      setAuthToken(result.access_token);
+      setAccountName(result.user.name);
+      setAccountMessage('Вы вошли в аккаунт.');
+      setAuthPassword('');
+    } catch (error) {
+      setAccountMessage(error instanceof Error ? error.message : 'Ошибка соединения с API');
+    }
+  };
+
+  const loadOrders = async () => {
+    if (!authToken) return;
+    try {
+      const response = await fetch(`${apiBase}/api/orders`, { headers: { Authorization: `Bearer ${authToken}` } });
+      if (!response.ok) throw new Error('Не удалось загрузить заказы');
+      setOrders(await response.json());
+    } catch (error) {
+      setAccountMessage(error instanceof Error ? error.message : 'Ошибка загрузки');
+    }
+  };
+
+  const checkout = async () => {
+    if (!authToken) {
+      setCartOpen(false);
+      setAccountOpen(true);
+      setAccountMessage('Войдите или зарегистрируйтесь, чтобы оформить демонстрационный заказ.');
+      return;
+    }
+    try {
+      const response = await fetch(`${apiBase}/api/orders`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ items: Object.entries(cart).filter(([, quantity]) => quantity > 0).map(([product_id, quantity]) => ({ product_id: Number(product_id), quantity })) }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Не удалось оформить заказ');
+      setCart({});
+      setCartOpen(false);
+      setAccountOpen(true);
+      setAccountMessage(`Заказ №${result.id} сохранён. Это демонстрационный заказ без оплаты.`);
+      await loadOrders();
+    } catch (error) {
+      setAccountMessage(error instanceof Error ? error.message : 'Ошибка оформления заказа');
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,6 +167,7 @@ export default function App() {
         </nav>
         <div className="header-actions">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти что-то..." aria-label="Поиск товаров" /></label>
+          <button className="icon-button" aria-label="Личный кабинет" onClick={() => { setAccountOpen(true); setAccountMessage(''); if (authToken) void loadOrders(); }}><span className="account-label">{authToken ? 'Профиль' : 'Войти'}</span></button>
           <button className="icon-button bag-button" aria-label="Корзина" onClick={() => setCartOpen(true)}><ShoppingBag size={20} /><span className="cart-count">{cartCount}</span></button>
         </div>
       </header>
@@ -152,8 +228,25 @@ export default function App() {
       <footer id="footer"><a className="wordmark" href="#top">velmora<span>.</span></a><p>Вещи со смыслом. Пространство для жизни.</p><span>© 2026 VELMORA</span></footer>
 
       {cartOpen && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setCartOpen(false)}><aside className="cart-drawer"><div className="drawer-heading"><div><span className="eyebrow">ВАШ ВЫБОР</span><h2>Корзина <span>({cartCount})</span></h2></div><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Закрыть"><X /></button></div>
-        {cartCount === 0 ? <div className="cart-empty"><ShoppingBag size={35} /><p>Пока здесь пусто</p><button className="text-link" onClick={() => setCartOpen(false)}>Перейти к покупкам <ArrowRight size={15} /></button></div> : <><div className="cart-items">{products.filter((p) => cart[p.id]).map((p) => <div className="cart-item" key={p.id}><img src={p.image} alt="" /><div className="cart-item-info"><strong>{p.name}</strong><span>{money(p.price)}</span><div className="quantity"><button onClick={() => change(p.id, -1)} aria-label="Уменьшить"><Minus size={13} /></button><span>{cart[p.id]}</span><button onClick={() => change(p.id, 1)} aria-label="Увеличить"><Plus size={13} /></button></div></div><strong>{money(p.price * cart[p.id])}</strong></div>)}</div><div className="cart-summary"><div><span>Итого</span><strong>{money(cartTotal)}</strong></div><button className="primary-button checkout-button" onClick={() => alert('Демо-оформление заказа будет добавлено на следующем этапе.')}>Перейти к оформлению <ArrowRight size={16} /></button><small>Оплата не подключена — это демонстрационный проект.</small></div></>}
+        {cartCount === 0 ? <div className="cart-empty"><ShoppingBag size={35} /><p>Пока здесь пусто</p><button className="text-link" onClick={() => setCartOpen(false)}>Перейти к покупкам <ArrowRight size={15} /></button></div> : <><div className="cart-items">{products.filter((p) => cart[p.id]).map((p) => <div className="cart-item" key={p.id}><img src={p.image} alt="" /><div className="cart-item-info"><strong>{p.name}</strong><span>{money(p.price)}</span><div className="quantity"><button onClick={() => change(p.id, -1)} aria-label="Уменьшить"><Minus size={13} /></button><span>{cart[p.id]}</span><button onClick={() => change(p.id, 1)} aria-label="Увеличить"><Plus size={13} /></button></div></div><strong>{money(p.price * cart[p.id])}</strong></div>)}</div><div className="cart-summary"><div><span>Итого</span><strong>{money(cartTotal)}</strong></div><button className="primary-button checkout-button" onClick={() => void checkout()}>Перейти к оформлению <ArrowRight size={16} /></button><small>Оплата не подключена — это демонстрационный проект.</small></div></>}
       </aside></div>}
+
+      {accountOpen && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setAccountOpen(false)}><section className="account-panel">
+        <div className="drawer-heading"><div><span className="eyebrow">VELMORA ACCOUNT</span><h2>{authToken ? `Здравствуйте, ${accountName || 'покупатель'}` : 'Личный кабинет'}</h2></div><button className="icon-button" onClick={() => setAccountOpen(false)} aria-label="Закрыть"><X /></button></div>
+        {accountMessage && <p className="account-message" role="status">{accountMessage}</p>}
+        {!authToken ? <><div className="auth-tabs"><button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>Вход</button><button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>Регистрация</button></div>
+          <form className="auth-form" onSubmit={(event) => void submitAuth(event)}>
+            {authMode === 'register' && <label>Ваше имя<input required minLength={2} maxLength={80} value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Имя" /></label>}
+            <label>Email<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="name@example.com" /></label>
+            <label>Пароль<input required minLength={8} type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Не менее 8 символов" /></label>
+            <button className="primary-button" type="submit">{authMode === 'register' ? 'Создать аккаунт' : 'Войти'} <ArrowRight size={16} /></button>
+          </form>
+        </> : <><div className="account-actions"><button className="text-link" onClick={() => void loadOrders()}>Обновить историю заказов <ArrowRight size={15} /></button><button className="text-link" onClick={() => { localStorage.removeItem('velmora_token'); setAuthToken(''); setAccountName(''); setOrders([]); setAccountMessage('Вы вышли из аккаунта.'); }}>Выйти</button></div>
+          <h3 className="orders-title">История заказов</h3>
+          {orders.length ? <div className="orders-list">{orders.map((order) => <article className="order-card" key={order.id}><div><strong>Заказ №{order.id}</strong><span>{new Date(order.created_at * 1000).toLocaleDateString('ru-RU')}</span></div><strong>{money(order.total)}</strong><p>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</p><small>Статус: {order.status === 'created' ? 'Создан' : order.status}</small></article>)}</div> : <p className="orders-empty">Заказов пока нет.</p>}
+        </>}
+        <p className="account-note">Демонстрационный аккаунт. Реальная оплата и отправка заказов не выполняются.</p>
+      </section></div>}
 
       {selected && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setSelected(null)}><div className="product-modal"><button className="icon-button modal-close" onClick={() => setSelected(null)} aria-label="Закрыть"><X /></button><img src={selected.image} alt={selected.name} /><div className="modal-copy"><span className="product-category">{selected.category}</span><h2>{selected.name}</h2><strong>{money(selected.price)}</strong><p>{selected.description}</p><button className="primary-button" onClick={() => { add(selected.id); setSelected(null); setCartOpen(true); }}>Добавить в корзину <ArrowRight size={16} /></button></div></div></div>}
     </div>
