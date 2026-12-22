@@ -83,6 +83,15 @@ export default function App() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
   const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+  const expireSession = () => {
+    localStorage.removeItem('velmora_token');
+    setAuthToken('');
+    setAccountName('');
+    setAccountEmail('');
+    setOrders([]);
+    setAdminOrders([]);
+    setAccountMessage('Сессия истекла. Войдите в аккаунт повторно.');
+  };
 
   useEffect(() => {
     localStorage.setItem('velmora_cart', JSON.stringify(cart));
@@ -109,11 +118,7 @@ export default function App() {
       .catch((error: unknown) => {
         if (!active) return;
         if (error instanceof Error && error.message === 'AUTH_EXPIRED') {
-          localStorage.removeItem('velmora_token');
-          setAuthToken('');
-          setAccountName('');
-          setAccountEmail('');
-          setAccountMessage('Сессия истекла. Войдите в аккаунт повторно.');
+          expireSession();
         } else {
           setAccountMessage('Не удалось проверить сессию. Проверьте соединение и повторите попытку.');
         }
@@ -152,6 +157,8 @@ export default function App() {
     if (!authToken) return;
     try {
       const response = await fetch(`${apiBase}/api/orders`, { headers: { Authorization: `Bearer ${authToken}` } });
+      if (response.status === 401) { expireSession(); return; }
+      if (response.status === 401) { expireSession(); return; }
       if (!response.ok) throw new Error('Не удалось загрузить заказы');
       setOrders(await response.json());
     } catch (error) {
@@ -184,6 +191,7 @@ export default function App() {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ name: newProductName, category: newProductCategory, price: Number(newProductPrice), description: newProductDescription }),
       });
+      if (response.status === 401) { expireSession(); return; }
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось создать товар');
       setNewProductName(''); setNewProductPrice(''); setNewProductDescription('');
@@ -212,6 +220,7 @@ export default function App() {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ name: editingName, category: editingCategory, price: Number(editingPrice), description: editingDescription }),
       });
+      if (response.status === 401) { expireSession(); return; }
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось обновить товар');
       setProducts((current) => current.map((product) => product.id === result.id ? { ...product, ...result } : product));
@@ -230,6 +239,7 @@ export default function App() {
       const response = await fetch(`${apiBase}/api/admin/products/${editingProductId}`, {
         method: 'DELETE', headers: { Authorization: `Bearer ${authToken}` },
       });
+      if (response.status === 401) { expireSession(); return; }
       if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.detail || 'Не удалось удалить товар');
@@ -280,6 +290,7 @@ export default function App() {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ items: Object.entries(cart).filter(([, quantity]) => quantity > 0).map(([product_id, quantity]) => ({ product_id: Number(product_id), quantity })) }),
       });
+      if (response.status === 401) { expireSession(); return; }
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось оформить заказ');
       setCart({});
