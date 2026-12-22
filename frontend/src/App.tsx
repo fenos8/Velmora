@@ -1,0 +1,134 @@
+import { useMemo, useState } from 'react';
+import { ArrowDown, ArrowRight, Check, ChevronDown, Heart, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
+
+type Product = {
+  id: number;
+  name: string;
+  category: string;
+  price: number;
+  oldPrice?: number;
+  description: string;
+  image: string;
+  tag?: string;
+  tone: string;
+};
+
+const products: Product[] = [
+  { id: 1, name: 'Керамическая ваза Forma', category: 'Для дома', price: 3490, oldPrice: 4290, description: 'Фактурная керамика и спокойный силуэт. Подходит для сухоцветов и как самостоятельный объект.', image: 'https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=85', tag: 'Бестселлер', tone: 'sand' },
+  { id: 2, name: 'Сумка Everyday', category: 'Аксессуары', price: 5890, description: 'Вместительная сумка на каждый день из плотного текстиля с лаконичной фурнитурой.', image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=900&q=85', tag: 'Новинка', tone: 'clay' },
+  { id: 3, name: 'Настольная лампа Arc', category: 'Для дома', price: 7290, description: 'Мягкий направленный свет и выразительная геометрия для уютного вечера.', image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=85', tone: 'olive' },
+  { id: 4, name: 'Кофейная пара Sora', category: 'Посуда', price: 2190, description: 'Две чашки ручной работы с приятной матовой глазурью.', image: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=900&q=85', tone: 'cream' },
+  { id: 5, name: 'Плед Sunday', category: 'Для дома', price: 4690, description: 'Мягкий фактурный плед для неспешных выходных и прохладных вечеров.', image: 'https://images.unsplash.com/photo-1600369671236-e74521d4b6ad?auto=format&fit=crop&w=900&q=85', tone: 'sand' },
+  { id: 6, name: 'Рюкзак City', category: 'Аксессуары', price: 6490, description: 'Функциональный городской рюкзак с продуманными отделениями.', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85', tone: 'clay' },
+  { id: 7, name: 'Поднос Terra', category: 'Посуда', price: 2790, description: 'Универсальный поднос с натуральной текстурой для сервировки и хранения.', image: 'https://images.unsplash.com/photo-1603199506016-b9a594b593c0?auto=format&fit=crop&w=900&q=85', tone: 'olive' },
+  { id: 8, name: 'Блокнот Notes', category: 'Канцелярия', price: 990, description: 'Минималистичный блокнот для идей, планов и заметок.', image: 'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=900&q=85', tone: 'cream' },
+];
+
+const categories = ['Все товары', 'Для дома', 'Аксессуары', 'Посуда', 'Канцелярия'];
+const money = (value: number) => new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
+
+export default function App() {
+  const [category, setCategory] = useState('Все товары');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('popular');
+  const [cart, setCart] = useState<Record<number, number>>({});
+  const [cartOpen, setCartOpen] = useState(false);
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  const visible = useMemo(() => {
+    const filtered = products.filter((p) => (category === 'Все товары' || p.category === category) && (p.name + ' ' + p.category).toLowerCase().includes(query.toLowerCase()));
+    if (sort === 'cheap') return [...filtered].sort((a, b) => a.price - b.price);
+    if (sort === 'expensive') return [...filtered].sort((a, b) => b.price - a.price);
+    return filtered;
+  }, [category, query, sort]);
+
+  const cartCount = Object.values(cart).reduce((sum, count) => sum + count, 0);
+  const cartTotal = products.reduce((sum, p) => sum + p.price * (cart[p.id] || 0), 0);
+  const add = (id: number) => setCart((current) => ({ ...current, [id]: (current[id] || 0) + 1 }));
+  const change = (id: number, delta: number) => setCart((current) => {
+    const next = { ...current, [id]: Math.max(0, (current[id] || 0) + delta) };
+    if (!next[id]) delete next[id];
+    return next;
+  });
+
+  return (
+    <div className="site-shell">
+      <div className="announcement">Новая коллекция уже здесь <span>·</span> Доставка от 5 000 ₽ бесплатно</div>
+      <header className="header">
+        <button className="icon-button mobile-only" aria-label="Открыть меню" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={21} /></button>
+        <a className="wordmark" href="#top">velmora<span>.</span></a>
+        <nav className={mobileMenu ? 'nav nav-open' : 'nav'}>
+          <a href="#catalog" onClick={() => setMobileMenu(false)}>Каталог</a>
+          <a href="#story" onClick={() => setMobileMenu(false)}>О бренде</a>
+          <a href="#footer" onClick={() => setMobileMenu(false)}>Контакты</a>
+        </nav>
+        <div className="header-actions">
+          <label className="search-box"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти что-то..." aria-label="Поиск товаров" /></label>
+          <button className="icon-button bag-button" aria-label="Корзина" onClick={() => setCartOpen(true)}><ShoppingBag size={20} /><span className="cart-count">{cartCount}</span></button>
+        </div>
+      </header>
+
+      <main id="top">
+        <section className="hero">
+          <div className="hero-copy">
+            <div className="eyebrow"><span className="eyebrow-line" /> ВЕЩИ, КОТОРЫЕ ОСТАЮТСЯ</div>
+            <h1>Меньше,<br /><em>но лучше.</em></h1>
+            <p>Подбираем предметы для повседневной жизни, в которых сочетаются простота, качество и характер.</p>
+            <a className="primary-button" href="#catalog">Открыть каталог <ArrowRight size={17} /></a>
+            <div className="hero-note"><span>01 / 03</span><span className="note-line" /> Коллекция повседневности</div>
+          </div>
+          <div className="hero-visual">
+            <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1500&q=90" alt="Спокойный современный интерьер с предметами декора" />
+            <div className="hero-stamp"><span>CURATED</span><strong>for living</strong><span>EST. 2026</span></div>
+            <div className="hero-caption">Пространство для своего ритма</div>
+          </div>
+        </section>
+
+        <section className="intro-strip" id="story">
+          <span>ПОДХОД VELMORA</span>
+          <p>Мы верим, что хорошие вещи не требуют лишних слов. Только продуманный дизайн, честные материалы и место в вашей жизни.</p>
+          <a href="#catalog">Подробнее о нас <ArrowRight size={15} /></a>
+        </section>
+
+        <section className="catalog-section" id="catalog">
+          <div className="section-heading">
+            <div><div className="eyebrow">НАША ПОДБОРКА</div><h2>Выбрано с <em>вниманием.</em></h2></div>
+            <span className="product-total">{visible.length.toString().padStart(2, '0')} ПРЕДМЕТА</span>
+          </div>
+          <div className="catalog-toolbar">
+            <div className="category-list">{categories.map((item) => <button key={item} className={category === item ? 'category active' : 'category'} onClick={() => setCategory(item)}>{item}</button>)}</div>
+            <label className="sort-control"><SlidersHorizontal size={15} /><select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка"><option value="popular">По популярности</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select><ChevronDown size={14} /></label>
+          </div>
+          <div className="product-grid">
+            {visible.map((product, index) => <article className="product-card" key={product.id}>
+              <div className={'product-image ' + product.tone} onClick={() => setSelected(product)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(product)}>
+                <img src={product.image} alt={product.name} loading="lazy" />
+                {product.tag && <span className="product-tag">{product.tag}</span>}
+                <button className={favorites.includes(product.id) ? 'favorite-button is-favorite' : 'favorite-button'} aria-label="Добавить в избранное" onClick={(e) => { e.stopPropagation(); setFavorites((current) => current.includes(product.id) ? current.filter((id) => id !== product.id) : [...current, product.id]); }}><Heart size={17} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
+                <span className="quick-view">Быстрый просмотр <ArrowRight size={14} /></span>
+              </div>
+              <div className="product-info"><div><span className="product-category">{product.category}</span><h3>{product.name}</h3></div><div className="price-block"><strong>{money(product.price)}</strong>{product.oldPrice && <del>{money(product.oldPrice)}</del>}</div></div>
+              <button className="add-button" onClick={() => add(product.id)}>{cart[product.id] ? <><Check size={15} /> В корзине · {cart[product.id]}</> : <><Plus size={15} /> Добавить в корзину</>}</button>
+            </article>)}
+          </div>
+          {visible.length === 0 && <div className="empty-state">Ничего не найдено. Попробуйте изменить запрос.</div>}
+        </section>
+
+        <section className="manifesto">
+          <div className="manifesto-image"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=85" alt="Детали уютного интерьера" /></div>
+          <div className="manifesto-copy"><div className="eyebrow">НЕ ПРОСТО ПОКУПКИ</div><h2>Хороший выбор<br />чувствуется <em>долго.</em></h2><p>Оставляем только то, что действительно хочется использовать каждый день. Без случайных деталей и лишнего шума.</p><a href="#catalog" className="text-link">Найти своё <ArrowRight size={16} /></a></div>
+        </section>
+      </main>
+
+      <footer id="footer"><a className="wordmark" href="#top">velmora<span>.</span></a><p>Вещи со смыслом. Пространство для жизни.</p><span>© 2026 VELMORA</span></footer>
+
+      {cartOpen && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setCartOpen(false)}><aside className="cart-drawer"><div className="drawer-heading"><div><span className="eyebrow">ВАШ ВЫБОР</span><h2>Корзина <span>({cartCount})</span></h2></div><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Закрыть"><X /></button></div>
+        {cartCount === 0 ? <div className="cart-empty"><ShoppingBag size={35} /><p>Пока здесь пусто</p><button className="text-link" onClick={() => setCartOpen(false)}>Перейти к покупкам <ArrowRight size={15} /></button></div> : <><div className="cart-items">{products.filter((p) => cart[p.id]).map((p) => <div className="cart-item" key={p.id}><img src={p.image} alt="" /><div className="cart-item-info"><strong>{p.name}</strong><span>{money(p.price)}</span><div className="quantity"><button onClick={() => change(p.id, -1)} aria-label="Уменьшить"><Minus size={13} /></button><span>{cart[p.id]}</span><button onClick={() => change(p.id, 1)} aria-label="Увеличить"><Plus size={13} /></button></div></div><strong>{money(p.price * cart[p.id])}</strong></div>)}</div><div className="cart-summary"><div><span>Итого</span><strong>{money(cartTotal)}</strong></div><button className="primary-button checkout-button" onClick={() => alert('Демо-оформление заказа будет добавлено на следующем этапе.')}>Перейти к оформлению <ArrowRight size={16} /></button><small>Оплата не подключена — это демонстрационный проект.</small></div></>}
+      </aside></div>}
+
+      {selected && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setSelected(null)}><div className="product-modal"><button className="icon-button modal-close" onClick={() => setSelected(null)} aria-label="Закрыть"><X /></button><img src={selected.image} alt={selected.name} /><div className="modal-copy"><span className="product-category">{selected.category}</span><h2>{selected.name}</h2><strong>{money(selected.price)}</strong><p>{selected.description}</p><button className="primary-button" onClick={() => { add(selected.id); setSelected(null); setCartOpen(true); }}>Добавить в корзину <ArrowRight size={16} /></button></div></div></div>}
+    </div>
+  );
+}
