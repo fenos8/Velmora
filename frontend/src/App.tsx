@@ -80,6 +80,7 @@ export default function App() {
   const [accountMessage, setAccountMessage] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
   const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
   const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -140,18 +141,23 @@ export default function App() {
   const isAdmin = (import.meta.env.VITE_ADMIN_EMAILS || '').split(',').map((email: string) => email.trim().toLowerCase()).includes(accountEmail.toLowerCase());
 
   const loadAdminOrders = async () => {
-    if (!authToken || !isAdmin) return;
+    if (!authToken || !isAdmin || adminBusy) return;
+    setAdminBusy(true);
     try {
       const response = await fetch(`${apiBase}/api/admin/orders`, { headers: { Authorization: `Bearer ${authToken}` } });
       if (!response.ok) throw new Error('Не удалось загрузить заказы');
       setAdminOrders(await response.json());
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка загрузки панели');
+    } finally {
+      setAdminBusy(false);
     }
   };
 
   const createAdminProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (adminBusy) return;
+    setAdminBusy(true);
     try {
       const response = await fetch(`${apiBase}/api/admin/products`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
@@ -171,11 +177,15 @@ export default function App() {
       }
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка создания товара');
+    } finally {
+      setAdminBusy(false);
     }
   };
 
   const updateAdminProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (adminBusy || !editingProductId) return;
+    setAdminBusy(true);
     try {
       const response = await fetch(`${apiBase}/api/admin/products/${editingProductId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
@@ -187,11 +197,14 @@ export default function App() {
       setAccountMessage('Изменения товара сохранены.');
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка обновления товара');
+    } finally {
+      setAdminBusy(false);
     }
   };
 
   const deleteAdminProduct = async () => {
-    if (!window.confirm('Удалить выбранный товар из каталога?')) return;
+    if (adminBusy || !editingProductId || !window.confirm('Удалить выбранный товар из каталога?')) return;
+    setAdminBusy(true);
     try {
       const response = await fetch(`${apiBase}/api/admin/products/${editingProductId}`, {
         method: 'DELETE', headers: { Authorization: `Bearer ${authToken}` },
@@ -204,6 +217,8 @@ export default function App() {
       setAccountMessage('Товар удалён из каталога.');
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка удаления товара');
+    } finally {
+      setAdminBusy(false);
     }
   };
 
@@ -370,7 +385,7 @@ export default function App() {
               <select value={newProductCategory} onChange={(e) => setNewProductCategory(e.target.value)}><option>Для дома</option><option>Аксессуары</option><option>Посуда</option><option>Канцелярия</option></select>
               <input required type="number" min="1" max="10000000" value={newProductPrice} onChange={(e) => setNewProductPrice(e.target.value)} placeholder="Цена, ₽" />
               <textarea value={newProductDescription} onChange={(e) => setNewProductDescription(e.target.value)} placeholder="Описание" rows={2} />
-              <button className="primary-button" type="submit">Добавить товар <Plus size={15} /></button>
+              <button className="primary-button" type="submit" disabled={adminBusy}>{adminBusy ? "Сохраняем…" : "Добавить товар"} <Plus size={15} /></button>
             </form>
             <form className="admin-product-form" onSubmit={(event) => void updateAdminProduct(event)}>
               <strong>Редактировать товар</strong>
@@ -384,9 +399,9 @@ export default function App() {
               <select value={editingCategory} onChange={(e) => setEditingCategory(e.target.value)}><option>Для дома</option><option>Аксессуары</option><option>Посуда</option><option>Канцелярия</option></select>
               <input required type="number" min="1" max="10000000" value={editingPrice} onChange={(e) => setEditingPrice(e.target.value)} placeholder="Цена, ₽" />
               <textarea value={editingDescription} onChange={(e) => setEditingDescription(e.target.value)} placeholder="Описание" rows={2} />
-              <div className="admin-form-actions"><button className="primary-button" type="submit">Сохранить изменения <Check size={15} /></button><button className="admin-delete-button" type="button" onClick={() => void deleteAdminProduct()}>Удалить товар</button></div>
+              <div className="admin-form-actions"><button className="primary-button" type="submit" disabled={adminBusy || !editingProductId}>{adminBusy ? "Сохраняем…" : "Сохранить изменения"} <Check size={15} /></button><button className="admin-delete-button" type="button" disabled={adminBusy || !editingProductId} onClick={() => void deleteAdminProduct()}>{adminBusy ? "Подождите…" : "Удалить товар"}</button></div>
             </form>
-            <div className="admin-heading"><h3>Все заказы</h3><button className="text-link" onClick={() => void loadAdminOrders()}>Обновить</button></div>
+            <div className="admin-heading"><h3>Все заказы</h3><button className="text-link" disabled={adminBusy} onClick={() => void loadAdminOrders()}>{adminBusy ? "Загрузка…" : "Обновить"}</button></div>
             {adminOrders.length ? adminOrders.map((order) => <article className="order-card" key={order.id}><div><strong>Заказ №{order.id}</strong><strong>{money(order.total)}</strong></div><p>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</p></article>) : <p className="orders-empty">Нажмите «Обновить», чтобы загрузить все заказы.</p>}
           </section>}
           <h3 className="orders-title">История заказов</h3>
