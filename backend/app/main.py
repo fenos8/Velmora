@@ -107,6 +107,20 @@ class OrderInput(BaseModel):
     items: list[OrderLineInput] = Field(min_length=1, max_length=30)
 
 
+class ProductCreateInput(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    category: str = Field(min_length=2, max_length=80)
+    price: int = Field(ge=1, le=10_000_000)
+    description: str = Field(default="", max_length=1000)
+
+
+class ProductUpdateInput(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=160)
+    category: str | None = Field(default=None, min_length=2, max_length=80)
+    price: int | None = Field(default=None, ge=1, le=10_000_000)
+    description: str | None = Field(default=None, max_length=1000)
+
+
 class OrderItemOutput(BaseModel):
     product_id: int
     product_name: str
@@ -200,6 +214,13 @@ def get_current_user(authorization: str | None = Header(default=None)) -> UserRe
         return user
 
 
+def require_admin(user: UserRecord = Depends(get_current_user)) -> UserRecord:
+    allowed = {item.strip().lower() for item in os.getenv("ADMIN_EMAILS", "").split(",") if item.strip()}
+    if user.email.lower() not in allowed:
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    return user
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "velmora-api"}
@@ -263,6 +284,51 @@ def login(data: LoginInput) -> AuthOutput:
 def me(user: UserRecord = Depends(get_current_user)) -> UserOutput:
     return UserOutput(id=user.id, name=user.name, email=user.email)
 
+
+
+@app.post("/api/admin/products", response_model=Product, status_code=201)
+def admin_create_product(data: ProductCreateInput, _: UserRecord = Depends(require_admin)) -> Product:
+    with SessionLocal() as session:
+        product = ProductRecord(**data.model_dump())
+        session.add(product)
+        session.commit()
+        session.refresh(product)
+        return Product.model_validate(product)
+
+
+@app.patch("/api/admin/products/{product_id}", response_model=Product)
+def admin_update_product(product_id: int, data: ProductUpdateInput, _: UserRecord = Depends(require_admin)) -> Product:
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Нет изменений")
+    with SessionLocal() as session:
+        product = session.get(ProductRecord, product_id)
+        if product is None:
+            raise HTTPException(status_code=404, detail="Товар не найден")
+        for field, value in changes.items():
+            setattr(product, field, value)
+        session.commit()
+        session.refresh(product)
+        return Product.model_validate(product)
+
+
+@app.delete("/api/admin/products/{product_id}", status_code=204)
+def admin_delete_product(product_id: int, _: UserRecord = Depends(require_admin)) -> None:
+    with SessionLocal() as session:
+        product = session.get(ProductRecord, product_id)
+        if product is None:
+            raise HTTPException(status_code=404, detail="Товар не найден")
+        session.delete(product)
+        session.commit()
+
+
+@app.get("/api/admin/orders", response_model=list[OrderOutput])
+def admin_list_orders(_: UserRecord = Depends(require_admin)) -> list[OrderOutput]:
+    with SessionLocal() as session:
+        orders = session.scalars(select(OrderRecord).order_by(OrderRecord.id.desc())).all()
+        return [OrderOutput(id=o.id, total=o.total, status=o.status, created_at=o.created_at,
+                            items=[OrderItemOutput(product_id=x.product_id, product_name=x.product_name, unit_price=x.unit_price, quantity=x.quantity) for x in o.items])
+                for o in orders]
 
 @app.post("/api/orders", response_model=OrderOutput, status_code=201)
 def create_order(data: OrderInput, user: UserRecord = Depends(get_current_user)) -> OrderOutput:
