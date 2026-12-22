@@ -141,12 +141,15 @@ describe("Velmora storefront", () => {
 
   it("keeps the saved session when profile validation fails because of a network error", async () => {
     localStorage.setItem("velmora_token", "valid-token");
-    const fetchMock = vi.fn(() => Promise.reject(new Error("network unavailable")));
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/auth/me")) return Promise.reject(new Error("network unavailable"));
+      if (url.endsWith("/api/orders")) return Promise.resolve({ ok: true, json: async () => [] });
+      return Promise.reject(new Error("network unavailable"));
+    });
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Профиль" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Личный кабинет" }));
+    await waitFor(() => expect(screen.getByText("Не удалось проверить сессию. Проверьте соединение и повторите попытку.")).toBeTruthy());
     expect(localStorage.getItem("velmora_token")).toBe("valid-token");
   });
-
 });
