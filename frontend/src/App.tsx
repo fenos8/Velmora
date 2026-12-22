@@ -45,6 +45,12 @@ export default function App() {
   const [authPassword, setAuthPassword] = useState('');
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('velmora_token') || '');
   const [accountName, setAccountName] = useState('');
+  const [accountEmail, setAccountEmail] = useState('');
+  const [adminOrders, setAdminOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
+  const [newProductName, setNewProductName] = useState('');
+  const [newProductCategory, setNewProductCategory] = useState('Для дома');
+  const [newProductPrice, setNewProductPrice] = useState('');
+  const [newProductDescription, setNewProductDescription] = useState('');
   const [accountMessage, setAccountMessage] = useState('');
   const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
   const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -53,7 +59,7 @@ export default function App() {
     if (!authToken) return;
     fetch(`${apiBase}/api/auth/me`, { headers: { Authorization: `Bearer ${authToken}` } })
       .then((response) => { if (!response.ok) throw new Error('Session expired'); return response.json(); })
-      .then((user: {name:string}) => setAccountName(user.name))
+      .then((user: {name:string;email:string}) => { setAccountName(user.name); setAccountEmail(user.email); })
       .catch(() => { localStorage.removeItem('velmora_token'); setAuthToken(''); });
   }, [authToken, apiBase]);
 
@@ -72,6 +78,7 @@ export default function App() {
       localStorage.setItem('velmora_token', result.access_token);
       setAuthToken(result.access_token);
       setAccountName(result.user.name);
+      setAccountEmail(result.user.email);
       setAccountMessage('Вы вошли в аккаунт.');
       setAuthPassword('');
     } catch (error) {
@@ -87,6 +94,43 @@ export default function App() {
       setOrders(await response.json());
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка загрузки');
+    }
+  };
+
+  const isAdmin = (import.meta.env.VITE_ADMIN_EMAILS || '').split(',').map((email: string) => email.trim().toLowerCase()).includes(accountEmail.toLowerCase());
+
+  const loadAdminOrders = async () => {
+    if (!authToken || !isAdmin) return;
+    try {
+      const response = await fetch(`${apiBase}/api/admin/orders`, { headers: { Authorization: `Bearer ${authToken}` } });
+      if (!response.ok) throw new Error('Не удалось загрузить заказы');
+      setAdminOrders(await response.json());
+    } catch (error) {
+      setAccountMessage(error instanceof Error ? error.message : 'Ошибка загрузки панели');
+    }
+  };
+
+  const createAdminProduct = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      const response = await fetch(`${apiBase}/api/admin/products`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ name: newProductName, category: newProductCategory, price: Number(newProductPrice), description: newProductDescription }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Не удалось создать товар');
+      setNewProductName(''); setNewProductPrice(''); setNewProductDescription('');
+      setAccountMessage('Товар добавлен в каталог.');
+      const catalog = await fetch(`${apiBase}/api/products`);
+      if (catalog.ok) {
+        const items = await catalog.json();
+        setProducts(items.map((item: {id:number;name:string;category:string;price:number;description:string}) => {
+          const fallback = fallbackProducts.find((product) => product.id === item.id);
+          return { ...fallback, ...item, image: fallback?.image || fallbackProducts[0].image, tone: fallback?.tone || 'sand' } as Product;
+        }));
+      }
+    } catch (error) {
+      setAccountMessage(error instanceof Error ? error.message : 'Ошибка создания товара');
     }
   };
 
@@ -167,7 +211,7 @@ export default function App() {
         </nav>
         <div className="header-actions">
           <label className="search-box"><Search size={17} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти что-то..." aria-label="Поиск товаров" /></label>
-          <button className="icon-button" aria-label="Личный кабинет" onClick={() => { setAccountOpen(true); setAccountMessage(''); if (authToken) void loadOrders(); }}><span className="account-label">{authToken ? 'Профиль' : 'Войти'}</span></button>
+          <button className="icon-button" aria-label="Личный кабинет" onClick={() => { setAccountOpen(true); setAccountMessage(''); if (authToken) { void loadOrders(); if (isAdmin) void loadAdminOrders(); } }}><span className="account-label">{authToken ? 'Профиль' : 'Войти'}</span></button>
           <button className="icon-button bag-button" aria-label="Корзина" onClick={() => setCartOpen(true)}><ShoppingBag size={20} /><span className="cart-count">{cartCount}</span></button>
         </div>
       </header>
@@ -241,7 +285,19 @@ export default function App() {
             <label>Пароль<input required minLength={8} type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Не менее 8 символов" /></label>
             <button className="primary-button" type="submit">{authMode === 'register' ? 'Создать аккаунт' : 'Войти'} <ArrowRight size={16} /></button>
           </form>
-        </> : <><div className="account-actions"><button className="text-link" onClick={() => void loadOrders()}>Обновить историю заказов <ArrowRight size={15} /></button><button className="text-link" onClick={() => { localStorage.removeItem('velmora_token'); setAuthToken(''); setAccountName(''); setOrders([]); setAccountMessage('Вы вышли из аккаунта.'); }}>Выйти</button></div>
+        </> : <><div className="account-actions"><button className="text-link" onClick={() => void loadOrders()}>Обновить историю заказов <ArrowRight size={15} /></button><button className="text-link" onClick={() => { localStorage.removeItem('velmora_token'); setAuthToken(''); setAccountName(''); setAccountEmail(''); setOrders([]); setAdminOrders([]); setAccountMessage('Вы вышли из аккаунта.'); }}>Выйти</button></div>
+          {isAdmin && <section className="admin-section"><div className="admin-heading"><span className="eyebrow">УПРАВЛЕНИЕ МАГАЗИНОМ</span><h3>Панель администратора</h3></div>
+            <form className="admin-product-form" onSubmit={(event) => void createAdminProduct(event)}>
+              <strong>Добавить товар</strong>
+              <input required minLength={2} maxLength={160} value={newProductName} onChange={(e) => setNewProductName(e.target.value)} placeholder="Название товара" />
+              <select value={newProductCategory} onChange={(e) => setNewProductCategory(e.target.value)}><option>Для дома</option><option>Аксессуары</option><option>Посуда</option><option>Канцелярия</option></select>
+              <input required type="number" min="1" max="10000000" value={newProductPrice} onChange={(e) => setNewProductPrice(e.target.value)} placeholder="Цена, ₽" />
+              <textarea value={newProductDescription} onChange={(e) => setNewProductDescription(e.target.value)} placeholder="Описание" rows={2} />
+              <button className="primary-button" type="submit">Добавить товар <Plus size={15} /></button>
+            </form>
+            <div className="admin-heading"><h3>Все заказы</h3><button className="text-link" onClick={() => void loadAdminOrders()}>Обновить</button></div>
+            {adminOrders.length ? adminOrders.map((order) => <article className="order-card" key={order.id}><div><strong>Заказ №{order.id}</strong><strong>{money(order.total)}</strong></div><p>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</p></article>) : <p className="orders-empty">Нажмите «Обновить», чтобы загрузить все заказы.</p>}
+          </section>}
           <h3 className="orders-title">История заказов</h3>
           {orders.length ? <div className="orders-list">{orders.map((order) => <article className="order-card" key={order.id}><div><strong>Заказ №{order.id}</strong><span>{new Date(order.created_at * 1000).toLocaleDateString('ru-RU')}</span></div><strong>{money(order.total)}</strong><p>{order.items.map((item) => `${item.product_name} × ${item.quantity}`).join(' · ')}</p><small>Статус: {order.status === 'created' ? 'Создан' : order.status}</small></article>)}</div> : <p className="orders-empty">Заказов пока нет.</p>}
         </>}
