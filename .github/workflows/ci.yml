@@ -35,3 +35,14 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: PYTHONPATH=. pytest -q
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t velmora-backend:ci backend
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile -t velmora-frontend:ci frontend
