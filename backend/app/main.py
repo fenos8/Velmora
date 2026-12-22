@@ -1,13 +1,21 @@
+import base64
+import hashlib
+import hmac
+import json
 import os
+import secrets
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import String, create_engine, select
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import ForeignKey, String, create_engine, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./velmora.db")
+SECRET_KEY = os.getenv("SECRET_KEY", "local-development-key-change-before-deploying")
+TOKEN_TTL_SECONDS = 60 * 60 * 24
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -26,6 +34,38 @@ class ProductRecord(Base):
     description: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
 
 
+class UserRecord(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[int] = mapped_column(nullable=False, default=lambda: int(time.time()))
+    orders: Mapped[list["OrderRecord"]] = relationship(back_populates="user")
+
+
+class OrderRecord(Base):
+    __tablename__ = "orders"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    total: Mapped[int] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="created", nullable=False)
+    created_at: Mapped[int] = mapped_column(nullable=False, default=lambda: int(time.time()))
+    user: Mapped[UserRecord] = relationship(back_populates="orders")
+    items: Mapped[list["OrderItemRecord"]] = relationship(back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItemRecord(Base):
+    __tablename__ = "order_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True, nullable=False)
+    product_id: Mapped[int] = mapped_column(nullable=False)
+    product_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    unit_price: Mapped[int] = mapped_column(nullable=False)
+    quantity: Mapped[int] = mapped_column(nullable=False)
+    order: Mapped[OrderRecord] = relationship(back_populates="items")
+
+
 class Product(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -33,6 +73,53 @@ class Product(BaseModel):
     category: str
     price: int
     description: str
+
+
+class RegisterInput(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class UserOutput(BaseModel):
+    id: int
+    name: str
+    email: str
+
+
+class AuthOutput(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOutput
+
+
+class OrderLineInput(BaseModel):
+    product_id: int = Field(gt=0)
+    quantity: int = Field(ge=1, le=20)
+
+
+class OrderInput(BaseModel):
+    items: list[OrderLineInput] = Field(min_length=1, max_length=30)
+
+
+class OrderItemOutput(BaseModel):
+    product_id: int
+    product_name: str
+    unit_price: int
+    quantity: int
+
+
+class OrderOutput(BaseModel):
+    id: int
+    total: int
+    status: str
+    created_at: int
+    items: list[OrderItemOutput]
 
 
 SEED_PRODUCTS = [
@@ -57,7 +144,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Velmora API", version="0.2.0", description="API интернет-магазина Velmora", lifespan=lifespan)
+app = FastAPI(title="Velmora API", version="0.3.0", description="API интернет-магазина Velmora", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
@@ -65,6 +152,52 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
+    return f"{base64.urlsafe_b64encode(salt).decode()}:{base64.urlsafe_b64encode(digest).decode()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        salt_text, digest_text = stored.split(":", 1)
+        salt = base64.urlsafe_b64decode(salt_text)
+        expected = base64.urlsafe_b64decode(digest_text)
+    except (ValueError, TypeError):
+        return False
+    actual = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
+    return hmac.compare_digest(actual, expected)
+
+
+def create_token(user_id: int) -> str:
+    payload = base64.urlsafe_b64encode(json.dumps({"sub": user_id, "exp": int(time.time()) + TOKEN_TTL_SECONDS}).encode()).decode().rstrip("=")
+    signature = hmac.new(SECRET_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{signature}"
+
+
+def get_current_user(authorization: str | None = Header(default=None)) -> UserRecord:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Требуется авторизация")
+    token = authorization.removeprefix("Bearer ")
+    try:
+        payload, signature = token.rsplit(".", 1)
+        expected = hmac.new(SECRET_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            raise ValueError("invalid signature")
+        data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        if int(data["exp"]) < int(time.time()):
+            raise ValueError("expired")
+        user_id = int(data["sub"])
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Недействительный или просроченный токен")
+    with SessionLocal() as session:
+        user = session.get(UserRecord, user_id)
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Пользователь не найден")
+        session.expunge(user)
+        return user
 
 
 @app.get("/api/health")
@@ -100,3 +233,60 @@ def get_product(product_id: int) -> Product:
         if item is None:
             raise HTTPException(status_code=404, detail="Товар не найден")
         return Product.model_validate(item)
+
+
+@app.post("/api/auth/register", response_model=AuthOutput, status_code=201)
+def register(data: RegisterInput) -> AuthOutput:
+    email = data.email.strip().lower()
+    if "@" not in email or email.startswith("@") or email.endswith("@"):
+        raise HTTPException(status_code=422, detail="Укажите корректный email")
+    with SessionLocal() as session:
+        if session.scalar(select(UserRecord.id).where(UserRecord.email == email)) is not None:
+            raise HTTPException(status_code=409, detail="Этот email уже зарегистрирован")
+        user = UserRecord(email=email, name=data.name.strip(), password_hash=hash_password(data.password))
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        return AuthOutput(access_token=create_token(user.id), user=UserOutput(id=user.id, name=user.name, email=user.email))
+
+
+@app.post("/api/auth/login", response_model=AuthOutput)
+def login(data: LoginInput) -> AuthOutput:
+    with SessionLocal() as session:
+        user = session.scalar(select(UserRecord).where(UserRecord.email == data.email.strip().lower()))
+        if user is None or not verify_password(data.password, user.password_hash):
+            raise HTTPException(status_code=401, detail="Неверный email или пароль")
+        return AuthOutput(access_token=create_token(user.id), user=UserOutput(id=user.id, name=user.name, email=user.email))
+
+
+@app.get("/api/auth/me", response_model=UserOutput)
+def me(user: UserRecord = Depends(get_current_user)) -> UserOutput:
+    return UserOutput(id=user.id, name=user.name, email=user.email)
+
+
+@app.post("/api/orders", response_model=OrderOutput, status_code=201)
+def create_order(data: OrderInput, user: UserRecord = Depends(get_current_user)) -> OrderOutput:
+    with SessionLocal() as session:
+        lines: list[OrderItemRecord] = []
+        total = 0
+        for requested in data.items:
+            product = session.get(ProductRecord, requested.product_id)
+            if product is None:
+                raise HTTPException(status_code=404, detail=f"Товар {requested.product_id} не найден")
+            total += product.price * requested.quantity
+            lines.append(OrderItemRecord(product_id=product.id, product_name=product.name, unit_price=product.price, quantity=requested.quantity))
+        order = OrderRecord(user_id=user.id, total=total, items=lines)
+        session.add(order)
+        session.commit()
+        session.refresh(order)
+        return OrderOutput(id=order.id, total=order.total, status=order.status, created_at=order.created_at,
+                           items=[OrderItemOutput(product_id=x.product_id, product_name=x.product_name, unit_price=x.unit_price, quantity=x.quantity) for x in order.items])
+
+
+@app.get("/api/orders", response_model=list[OrderOutput])
+def list_orders(user: UserRecord = Depends(get_current_user)) -> list[OrderOutput]:
+    with SessionLocal() as session:
+        orders = session.scalars(select(OrderRecord).where(OrderRecord.user_id == user.id).order_by(OrderRecord.id.desc())).all()
+        return [OrderOutput(id=o.id, total=o.total, status=o.status, created_at=o.created_at,
+                            items=[OrderItemOutput(product_id=x.product_id, product_name=x.product_name, unit_price=x.unit_price, quantity=x.quantity) for x in o.items])
+                for o in orders]
