@@ -94,6 +94,22 @@ VITE_ADMIN_EMAILS=admin@example.com
 
 Защищённые маршруты принимают заголовок `Authorization: Bearer <token>`.
 
+## Запуск через Docker Compose
+
+Нужен установленный Docker Desktop или Docker Engine с Compose.
+
+```bash
+docker compose up --build
+```
+
+- Storefront: http://localhost:8080
+- API: http://localhost:8000
+- Swagger: http://localhost:8000/docs
+
+Compose поднимает PostgreSQL, FastAPI и собранный frontend. Для локального admin-доступа по умолчанию используется `admin@example.com`; создайте аккаунт с этим email. Для собственного значения задайте `ADMIN_EMAILS` в корневом `.env`. Перед любым внешним развёртыванием обязательно замените локальные значения `SECRET_KEY` и `POSTGRES_PASSWORD`.
+
+Остановить контейнеры: `docker compose down`. Удалить также локальную базу: `docker compose down -v`.
+
 ## Проверки
 
 ```bash
