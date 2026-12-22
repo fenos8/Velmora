@@ -213,7 +213,30 @@ export default function App() {
         const result = await response.json();
         throw new Error(result.detail || 'Не удалось удалить товар');
       }
-      setProducts((current) => current.filter((product) => String(product.id) !== editingProductId));
+      const deletedId = Number(editingProductId);
+      const remaining = products.filter((product) => product.id !== deletedId);
+      setProducts(remaining);
+      setCart((current) => {
+        const updated = { ...current };
+        delete updated[deletedId];
+        return updated;
+      });
+      setFavorites((current) => current.filter((id) => id !== deletedId));
+      setSelected((current) => current?.id === deletedId ? null : current);
+      if (remaining.length > 0) {
+        const nextProduct = remaining[0];
+        setEditingProductId(String(nextProduct.id));
+        setEditingName(nextProduct.name);
+        setEditingCategory(nextProduct.category);
+        setEditingPrice(String(nextProduct.price));
+        setEditingDescription(nextProduct.description);
+      } else {
+        setEditingProductId('');
+        setEditingName('');
+        setEditingCategory('Для дома');
+        setEditingPrice('');
+        setEditingDescription('');
+      }
       setAccountMessage('Товар удалён из каталога.');
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка удаления товара');
@@ -389,12 +412,12 @@ export default function App() {
             </form>
             <form className="admin-product-form" onSubmit={(event) => void updateAdminProduct(event)}>
               <strong>Редактировать товар</strong>
-              <select value={editingProductId} onChange={(e) => {
+              <select value={editingProductId} disabled={adminBusy || products.length === 0} onChange={(e) => {
                 const id = e.target.value;
                 const product = products.find((item) => String(item.id) === id);
                 setEditingProductId(id);
                 if (product) { setEditingName(product.name); setEditingCategory(product.category); setEditingPrice(String(product.price)); setEditingDescription(product.description); }
-              }}>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select>
+              }}>{products.length === 0 && <option value="">Нет товаров для редактирования</option>}{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select>
               <input required minLength={2} maxLength={160} value={editingName} onChange={(e) => setEditingName(e.target.value)} placeholder="Название" />
               <select value={editingCategory} onChange={(e) => setEditingCategory(e.target.value)}><option>Для дома</option><option>Аксессуары</option><option>Посуда</option><option>Канцелярия</option></select>
               <input required type="number" min="1" max="10000000" value={editingPrice} onChange={(e) => setEditingPrice(e.target.value)} placeholder="Цена, ₽" />
