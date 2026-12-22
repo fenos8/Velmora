@@ -94,10 +94,31 @@ export default function App() {
 
   useEffect(() => {
     if (!authToken) return;
+    let active = true;
     fetch(`${apiBase}/api/auth/me`, { headers: { Authorization: `Bearer ${authToken}` } })
-      .then((response) => { if (!response.ok) throw new Error('Session expired'); return response.json(); })
-      .then((user: {name:string;email:string}) => { setAccountName(user.name); setAccountEmail(user.email); })
-      .catch(() => { localStorage.removeItem('velmora_token'); setAuthToken(''); });
+      .then((response) => {
+        if (response.status === 401) throw new Error('AUTH_EXPIRED');
+        if (!response.ok) throw new Error('PROFILE_UNAVAILABLE');
+        return response.json();
+      })
+      .then((user: {name:string;email:string}) => {
+        if (!active) return;
+        setAccountName(user.name);
+        setAccountEmail(user.email);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof Error && error.message === 'AUTH_EXPIRED') {
+          localStorage.removeItem('velmora_token');
+          setAuthToken('');
+          setAccountName('');
+          setAccountEmail('');
+          setAccountMessage('Сессия истекла. Войдите в аккаунт повторно.');
+        } else {
+          setAccountMessage('Не удалось проверить сессию. Проверьте соединение и повторите попытку.');
+        }
+      });
+    return () => { active = false; };
   }, [authToken, apiBase]);
 
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
