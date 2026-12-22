@@ -298,7 +298,7 @@ def admin_create_product(data: ProductCreateInput, _: UserRecord = Depends(requi
 
 @app.patch("/api/admin/products/{product_id}", response_model=Product)
 def admin_update_product(product_id: int, data: ProductUpdateInput, _: UserRecord = Depends(require_admin)) -> Product:
-    changes = data.model_dump(exclude_unset=True)
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
     if not changes:
         raise HTTPException(status_code=422, detail="Нет изменений")
     with SessionLocal() as session:
