@@ -58,10 +58,11 @@ npm run dev
 
 Frontend: http://localhost:5173
 
-Для отдельного адреса API можно создать `frontend/.env.local`:
+Для отдельного адреса API и показа административного интерфейса нужному email можно создать `frontend/.env.local`:
 
 ```env
 VITE_API_URL=http://localhost:8000
+VITE_ADMIN_EMAILS=admin@example.com
 ```
 
 ### 3. Backend environment
@@ -84,6 +85,10 @@ VITE_API_URL=http://localhost:8000
 | GET | `/api/auth/me` | Профиль текущего пользователя |
 | POST | `/api/orders` | Создать демонстрационный заказ |
 | GET | `/api/orders` | История заказов пользователя |
+| POST | `/api/admin/products` | Создать товар (admin) |
+| PATCH | `/api/admin/products/{id}` | Обновить товар (admin) |
+| DELETE | `/api/admin/products/{id}` | Удалить товар (admin) |
+| GET | `/api/admin/orders` | Все заказы (admin) |
 
 Защищённые маршруты принимают заголовок `Authorization: Bearer <token>`.
 
@@ -107,5 +112,5 @@ GitHub Actions запускает frontend typecheck, тесты и production b
 
 - Оплата не подключена. Заказы являются демонстрационными и не инициируют транзакции.
 - Checkout связан с API: для создания заказа требуется авторизация; история доступна в личном кабинете.
-- Административные API для каталога и заказов доступны аккаунтам из allowlist `ADMIN_EMAILS`; интерфейс панели добавляется следующим этапом.
+- Административная панель для добавления товаров и просмотра всех заказов; доступ ограничен allowlist `ADMIN_EMAILS` на backend.
 - Для production потребуются отдельные настройки безопасности, секретов, rate limiting, email verification и HTTPS.
