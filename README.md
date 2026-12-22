@@ -67,7 +67,7 @@ VITE_ADMIN_EMAILS=admin@example.com
 
 ### 3. Backend environment
 
-Скопируйте `backend/.env.example` в `backend/.env` и задайте значения в окружении процесса:
+Скопируйте `backend/.env.example` в `backend/.env` и измените значения. Backend автоматически загрузит этот файл при запуске. Для frontend скопируйте `frontend/.env.example` в `frontend/.env.local`.
 
 - `DATABASE_URL` — строка подключения SQLAlchemy.
 - `CORS_ORIGINS` — разрешённые origin через запятую.
