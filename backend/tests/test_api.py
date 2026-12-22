@@ -195,3 +195,40 @@ def test_order_rejects_unknown_product_without_creating_order():
     assert response.status_code == 404
     assert history.status_code == 200
     assert history.json() == []
+
+
+def test_order_keeps_product_snapshot_after_catalog_changes(monkeypatch):
+    admin_email = f"snapshot-admin-{uuid4().hex}@example.com"
+    buyer_email = f"snapshot-buyer-{uuid4().hex}@example.com"
+    monkeypatch.setenv("ADMIN_EMAILS", admin_email)
+    with TestClient(app) as client:
+        admin = client.post("/api/auth/register", json={
+            "name": "Store Admin", "email": admin_email, "password": "secure-pass-123"
+        })
+        buyer = client.post("/api/auth/register", json={
+            "name": "Buyer", "email": buyer_email, "password": "secure-pass-123"
+        })
+        admin_headers = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+        buyer_headers = {"Authorization": f"Bearer {buyer.json()['access_token']}"}
+
+        product = client.post("/api/admin/products", headers=admin_headers, json={
+            "name": "Snapshot item", "category": "Для дома", "price": 1200, "description": "Original"
+        })
+        product_id = product.json()["id"]
+        created = client.post("/api/orders", headers=buyer_headers, json={
+            "items": [{"product_id": product_id, "quantity": 2}]
+        })
+        changed = client.patch(f"/api/admin/products/{product_id}", headers=admin_headers, json={
+            "price": 2400, "name": "Renamed item"
+        })
+        history = client.get("/api/orders", headers=buyer_headers)
+        deleted = client.delete(f"/api/admin/products/{product_id}", headers=admin_headers)
+
+    assert created.status_code == 201
+    assert created.json()["total"] == 2400
+    assert changed.status_code == 200
+    assert deleted.status_code == 204
+    saved_order = next(order for order in history.json() if order["id"] == created.json()["id"])
+    assert saved_order["total"] == 2400
+    assert saved_order["items"][0]["product_name"] == "Snapshot item"
+    assert saved_order["items"][0]["unit_price"] == 1200
