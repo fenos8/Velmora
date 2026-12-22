@@ -133,7 +133,7 @@ export default function App() {
           ? { name: authName, email: authEmail, password: authPassword }
           : { email: authEmail, password: authPassword }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось войти');
       localStorage.setItem('velmora_token', result.access_token);
       setAuthToken(result.access_token);
@@ -184,7 +184,7 @@ export default function App() {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ name: newProductName, category: newProductCategory, price: Number(newProductPrice), description: newProductDescription }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось создать товар');
       setNewProductName(''); setNewProductPrice(''); setNewProductDescription('');
       setAccountMessage('Товар добавлен в каталог.');
@@ -212,7 +212,7 @@ export default function App() {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ name: editingName, category: editingCategory, price: Number(editingPrice), description: editingDescription }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось обновить товар');
       setProducts((current) => current.map((product) => product.id === result.id ? { ...product, ...result } : product));
       setAccountMessage('Изменения товара сохранены.');
@@ -231,7 +231,7 @@ export default function App() {
         method: 'DELETE', headers: { Authorization: `Bearer ${authToken}` },
       });
       if (!response.ok) {
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         throw new Error(result.detail || 'Не удалось удалить товар');
       }
       const deletedId = Number(editingProductId);
@@ -280,7 +280,7 @@ export default function App() {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ items: Object.entries(cart).filter(([, quantity]) => quantity > 0).map(([product_id, quantity]) => ({ product_id: Number(product_id), quantity })) }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.detail || 'Не удалось оформить заказ');
       setCart({});
       setCartOpen(false);
