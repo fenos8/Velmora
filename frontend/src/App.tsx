@@ -254,7 +254,7 @@ export default function App() {
     if (sort === 'cheap') return [...filtered].sort((a, b) => a.price - b.price);
     if (sort === 'expensive') return [...filtered].sort((a, b) => b.price - a.price);
     return filtered;
-  }, [category, query, sort]);
+  }, [products, category, query, sort]);
 
   const cartCount = Object.values(cart).reduce((sum, count) => sum + count, 0);
   const cartTotal = products.reduce((sum, p) => sum + p.price * (cart[p.id] || 0), 0);
