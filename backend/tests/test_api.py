@@ -157,3 +157,20 @@ def test_registration_rejects_malformed_email_and_blank_name():
         })
     assert malformed_email.status_code == 422
     assert blank_name.status_code == 422
+
+
+def test_order_rejects_unknown_product_without_creating_order():
+    with TestClient(app) as client:
+        email = f"missing-product-{uuid4().hex}@example.com"
+        auth = client.post("/api/auth/register", json={
+            "name": "Buyer", "email": email, "password": "secure-pass-123"
+        })
+        headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
+        response = client.post("/api/orders", headers=headers, json={
+            "items": [{"product_id": 999999, "quantity": 1}]
+        })
+        history = client.get("/api/orders", headers=headers)
+
+    assert response.status_code == 404
+    assert history.status_code == 200
+    assert history.json() == []
