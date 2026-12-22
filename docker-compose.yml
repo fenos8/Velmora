@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: velmora
+      POSTGRES_USER: velmora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-velmora-local-only}
+    volumes:
+      - velmora_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velmora -d velmora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://velmora:${POSTGRES_PASSWORD:-velmora-local-only}@db:5432/velmora
+      SECRET_KEY: ${SECRET_KEY:-local-compose-key-change-before-deploying}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-admin@example.com}
+      CORS_ORIGINS: http://localhost:8080
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+        VITE_ADMIN_EMAILS: ${ADMIN_EMAILS:-admin@example.com}
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  velmora_postgres:
