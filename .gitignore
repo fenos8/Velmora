@@ -9,3 +9,6 @@ __pycache__/
 .pytest_cache/
 .coverage
 .DS_Store
+*.db
+*.sqlite
+*.sqlite3
