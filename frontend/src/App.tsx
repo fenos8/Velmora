@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowRight, Check, ChevronDown, Heart, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 
 type Product = {
@@ -57,7 +57,7 @@ export default function App() {
       .catch(() => { localStorage.removeItem('velmora_token'); setAuthToken(''); });
   }, [authToken, apiBase]);
 
-  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAccountMessage('');
     try {
