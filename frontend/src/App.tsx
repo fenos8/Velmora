@@ -32,7 +32,7 @@ function readStoredCart(): Record<number, number> {
     const value: unknown = JSON.parse(localStorage.getItem('velmora_cart') || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     return Object.fromEntries(Object.entries(value).filter(([id, quantity]) =>
-      /^\\d+$/.test(id) && Number.isInteger(quantity) && Number(quantity) >= 1 && Number(quantity) <= 20
+      /^\d+$/.test(id) && Number.isInteger(quantity) && Number(quantity) >= 1 && Number(quantity) <= 20
     ).map(([id, quantity]) => [Number(id), quantity as number]));
   } catch {
     return {};
