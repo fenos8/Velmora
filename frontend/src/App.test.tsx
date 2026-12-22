@@ -92,4 +92,61 @@ describe("Velmora storefront", () => {
     await waitFor(() => expect(screen.getByText(/Здравствуйте, Тестовый покупатель/i)).toBeTruthy());
     expect(localStorage.getItem("velmora_token")).toBe("test-token");
   });
+
+  it("cleans up cart and favorites when an admin deletes a product", async () => {
+    vi.stubEnv("VITE_ADMIN_EMAILS", "admin@example.com");
+    localStorage.setItem("velmora_token", "admin-token");
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    vi.stubGlobal("fetch", vi.fn((url: string, options?: RequestInit) => {
+      if (url.includes("/api/auth/me")) return Promise.resolve({ ok: true, json: async () => ({ id: 1, name: "Admin", email: "admin@example.com" }) });
+      if (url.endsWith("/api/products")) return Promise.reject(new Error("offline"));
+      if (url.endsWith("/api/orders") || url.endsWith("/api/admin/orders")) return Promise.resolve({ ok: true, json: async () => [] });
+      if (url.endsWith("/api/admin/products/1") && options?.method === "DELETE") return Promise.resolve({ ok: true, json: async () => null });
+      return Promise.reject(new Error("unexpected request"));
+    }));
+    render(<App />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Добавить в избранное" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /добавить в корзину/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Личный кабинет" }));
+    await waitFor(() => expect(screen.getByText("Панель администратора")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Удалить товар" }));
+    await waitFor(() => expect(screen.getByText("Товар удалён из каталога.")).toBeTruthy());
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("velmora_cart") || "{}")).toEqual({}));
+    expect(JSON.parse(localStorage.getItem("velmora_favorites") || "[]")).not.toContain(1);
+    expect(screen.queryByText("Керамическая ваза Forma")).toBeNull();
+  });
+
+  it("clears an expired session and explains that sign-in is required", async () => {
+    localStorage.setItem("velmora_token", "expired-token");
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.includes("/api/auth/me")) return Promise.resolve({ ok: false, status: 401, json: async () => ({ detail: "Недействительный токен" }) });
+      return Promise.reject(new Error("offline"));
+    }));
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Личный кабинет" }));
+    await waitFor(() => expect(screen.getByText("Сессия истекла. Войдите в аккаунт повторно.")).toBeTruthy());
+    expect(localStorage.getItem("velmora_token")).toBeNull();
+    expect(screen.getByRole("button", { name: "Войти" })).toBeTruthy();
+  });
+
+  it("shows a clear state when the API catalog is empty", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("/api/products")) return Promise.resolve({ ok: true, json: async () => [] });
+      return Promise.reject(new Error("unexpected request"));
+    }));
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Ничего не найдено. Попробуйте изменить запрос.")).toBeTruthy());
+    expect(screen.getByText("Каталог синхронизирован")).toBeTruthy();
+  });
+
+  it("keeps the saved session when profile validation fails because of a network error", async () => {
+    localStorage.setItem("velmora_token", "valid-token");
+    const fetchMock = vi.fn(() => Promise.reject(new Error("network unavailable")));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Профиль" })).toBeTruthy());
+    expect(localStorage.getItem("velmora_token")).toBe("valid-token");
+  });
+
 });
