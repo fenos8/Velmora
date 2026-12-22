@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import time
 from contextlib import asynccontextmanager
@@ -262,12 +263,15 @@ def get_product(product_id: int) -> Product:
 @app.post("/api/auth/register", response_model=AuthOutput, status_code=201)
 def register(data: RegisterInput) -> AuthOutput:
     email = data.email.strip().lower()
-    if not __import__("re").fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email):
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(status_code=422, detail="Укажите корректный email")
     with SessionLocal() as session:
         if session.scalar(select(UserRecord.id).where(UserRecord.email == email)) is not None:
             raise HTTPException(status_code=409, detail="Этот email уже зарегистрирован")
-        name = data.name.strip()\n        if len(name) < 2:\n            raise HTTPException(status_code=422, detail="Имя должно содержать минимум 2 символа")\n        user = UserRecord(email=email, name=name, password_hash=hash_password(data.password))
+        name = data.name.strip()
+        if len(name) < 2:
+            raise HTTPException(status_code=422, detail="Имя должно содержать минимум 2 символа")
+        user = UserRecord(email=email, name=name, password_hash=hash_password(data.password))
         session.add(user)
         session.commit()
         session.refresh(user)
