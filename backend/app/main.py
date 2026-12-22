@@ -164,7 +164,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Velmora API", version="0.3.0", description="API интернет-магазина Velmora", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -204,7 +204,7 @@ def get_current_user(authorization: str | None = Header(default=None)) -> UserRe
         if not hmac.compare_digest(signature, expected):
             raise ValueError("invalid signature")
         data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-        if int(data["exp"]) < int(time.time()):
+        if int(data["exp"]) <= int(time.time()):
             raise ValueError("expired")
         user_id = int(data["sub"])
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
@@ -262,12 +262,12 @@ def get_product(product_id: int) -> Product:
 @app.post("/api/auth/register", response_model=AuthOutput, status_code=201)
 def register(data: RegisterInput) -> AuthOutput:
     email = data.email.strip().lower()
-    if "@" not in email or email.startswith("@") or email.endswith("@"):
+    if not __import__("re").fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email):
         raise HTTPException(status_code=422, detail="Укажите корректный email")
     with SessionLocal() as session:
         if session.scalar(select(UserRecord.id).where(UserRecord.email == email)) is not None:
             raise HTTPException(status_code=409, detail="Этот email уже зарегистрирован")
-        user = UserRecord(email=email, name=data.name.strip(), password_hash=hash_password(data.password))
+        name = data.name.strip()\n        if len(name) < 2:\n            raise HTTPException(status_code=422, detail="Имя должно содержать минимум 2 символа")\n        user = UserRecord(email=email, name=name, password_hash=hash_password(data.password))
         session.add(user)
         session.commit()
         session.refresh(user)
