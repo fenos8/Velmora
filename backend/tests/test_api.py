@@ -115,3 +115,45 @@ def test_regular_user_cannot_access_admin_routes(monkeypatch):
         headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
         response = client.get("/api/admin/orders", headers=headers)
     assert response.status_code == 403
+
+
+def test_customers_only_see_their_own_orders():
+    with TestClient(app) as client:
+        first_email = f"first-{uuid4().hex}@example.com"
+        second_email = f"second-{uuid4().hex}@example.com"
+        first = client.post("/api/auth/register", json={
+            "name": "First Buyer", "email": first_email, "password": "secure-pass-123"
+        })
+        second = client.post("/api/auth/register", json={
+            "name": "Second Buyer", "email": second_email, "password": "secure-pass-123"
+        })
+        first_headers = {"Authorization": f"Bearer {first.json()['access_token']}"}
+        second_headers = {"Authorization": f"Bearer {second.json()['access_token']}"}
+        created = client.post("/api/orders", headers=first_headers, json={
+            "items": [{"product_id": 1, "quantity": 1}]
+        })
+        first_history = client.get("/api/orders", headers=first_headers)
+        second_history = client.get("/api/orders", headers=second_headers)
+
+    assert created.status_code == 201
+    assert any(order["id"] == created.json()["id"] for order in first_history.json())
+    assert second_history.status_code == 200
+    assert second_history.json() == []
+
+
+def test_invalid_bearer_token_is_rejected():
+    with TestClient(app) as client:
+        response = client.get("/api/auth/me", headers={"Authorization": "Bearer invalid.token"})
+    assert response.status_code == 401
+
+
+def test_registration_rejects_malformed_email_and_blank_name():
+    with TestClient(app) as client:
+        malformed_email = client.post("/api/auth/register", json={
+            "name": "Valid Name", "email": "not-an-email", "password": "secure-pass-123"
+        })
+        blank_name = client.post("/api/auth/register", json={
+            "name": "  ", "email": f"blank-{uuid4().hex}@example.com", "password": "secure-pass-123"
+        })
+    assert malformed_email.status_code == 422
+    assert blank_name.status_code == 422
