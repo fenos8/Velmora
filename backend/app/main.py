@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import ForeignKey, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
@@ -109,6 +109,13 @@ class OrderLineInput(BaseModel):
 
 class OrderInput(BaseModel):
     items: list[OrderLineInput] = Field(min_length=1, max_length=30)
+
+    @model_validator(mode="after")
+    def reject_duplicate_products(self) -> "OrderInput":
+        product_ids = [item.product_id for item in self.items]
+        if len(product_ids) != len(set(product_ids)):
+            raise ValueError("Каждый товар должен быть указан в заказе только один раз")
+        return self
 
 
 class ProductCreateInput(BaseModel):
