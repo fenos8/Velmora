@@ -2,7 +2,7 @@
 
 Адаптивный full-stack интернет-магазин с минималистичным тёплым визуальным стилем. Проект создан как портфолио-кейс: каталог, аккаунты покупателей, история заказов и демонстрационный checkout без реального списания денег.
 
-Подробное описание архитектуры и технических решений: [docs/CASE_STUDY.md](docs/CASE_STUDY.md).
+Подробное описание архитектуры и технических решений: [docs/CASE_STUDY.md](docs/CASE_STUDY.md). Пошаговая демонстрация сценариев покупателя и администратора: [docs/DEMO.md](docs/DEMO.md).
 
 ## Возможности
 
@@ -38,7 +38,7 @@
 cd backend
 python -m venv .venv
 # Windows PowerShell:
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 # macOS/Linux:
 # source .venv/bin/activate
 pip install -r requirements.txt
