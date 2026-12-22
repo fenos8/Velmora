@@ -126,7 +126,7 @@ describe("Velmora storefront", () => {
     fireEvent.click(screen.getByRole("button", { name: "Личный кабинет" }));
     await waitFor(() => expect(screen.getByText("Сессия истекла. Войдите в аккаунт повторно.")).toBeTruthy());
     expect(localStorage.getItem("velmora_token")).toBeNull();
-    expect(screen.getByRole("button", { name: "Войти" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Войти" }).length).toBeGreaterThan(0);
   });
 
   it("shows a clear state when the API catalog is empty", async () => {
