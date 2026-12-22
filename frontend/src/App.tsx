@@ -158,7 +158,6 @@ export default function App() {
     try {
       const response = await fetch(`${apiBase}/api/orders`, { headers: { Authorization: `Bearer ${authToken}` } });
       if (response.status === 401) { expireSession(); return; }
-      if (response.status === 401) { expireSession(); return; }
       if (!response.ok) throw new Error('Не удалось загрузить заказы');
       setOrders(await response.json());
     } catch (error) {
@@ -173,6 +172,7 @@ export default function App() {
     setAdminBusy(true);
     try {
       const response = await fetch(`${apiBase}/api/admin/orders`, { headers: { Authorization: `Bearer ${authToken}` } });
+      if (response.status === 401) { expireSession(); return; }
       if (!response.ok) throw new Error('Не удалось загрузить заказы');
       setAdminOrders(await response.json());
     } catch (error) {
