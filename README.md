@@ -125,7 +125,7 @@ cd backend
 PYTHONPATH=. pytest -q
 ```
 
-GitHub Actions запускает frontend typecheck, тесты и production build, backend tests, проверку Docker Compose, сборку контейнеров и smoke-тест полного стека: запускает PostgreSQL, API и frontend, затем проверяет health endpoint, каталог и HTTP-ответ storefront.
+GitHub Actions запускает frontend typecheck, тесты и production build, backend tests, проверку Docker Compose, сборку контейнеров и smoke-тест полного стека: запускает PostgreSQL, API и frontend, затем проверяет health endpoint, каталог и HTTP-ответ storefront. После успешного запуска workflow автоматически делает desktop- и mobile-скриншоты Chromium и прикладывает их к запуску как артефакт `velmora-portfolio-screenshots`.
 
 ## Важные ограничения
 
