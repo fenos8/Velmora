@@ -1,5 +1,9 @@
 name: CI
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["**"]
@@ -46,3 +50,17 @@ jobs:
         run: docker build -f backend/Dockerfile -t velmora-backend:ci backend
       - name: Build frontend image
         run: docker build -f frontend/Dockerfile -t velmora-frontend:ci frontend
+      - name: Start the complete stack
+        run: docker compose up -d --build
+      - name: Smoke-test running services
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8000/api/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail http://localhost:8000/api/health
+          curl --fail http://localhost:8000/api/products
+          curl --fail http://localhost:8080/ >/dev/null
+      - name: Stop the complete stack
+        if: always()
+        run: docker compose down -v
