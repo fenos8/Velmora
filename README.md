@@ -1,34 +1,111 @@
 # Velmora
 
-Современный full-stack интернет-магазин для портфолио.
+Адаптивный full-stack интернет-магазин с минималистичным тёплым визуальным стилем. Проект создан как портфолио-кейс: каталог, аккаунты покупателей, история заказов и демонстрационный checkout без реального списания денег.
 
-## Текущий статус
-Первый этап: базовый storefront, каталог с поиском и фильтрами, корзина на стороне клиента и стартовый FastAPI backend.
+## Возможности
+
+### Storefront
+- Каталог товаров с поиском, фильтрацией по категориям и сортировкой по цене.
+- Карточки и подробный просмотр товаров.
+- Избранное и корзина на стороне клиента.
+- Адаптивная навигация для мобильных и desktop-экранов.
+- Резервный демо-каталог, если API временно недоступен.
+
+### Backend API
+- FastAPI + SQLAlchemy.
+- SQLite по умолчанию; PostgreSQL через `DATABASE_URL`.
+- Регистрация и вход по email/паролю.
+- Пароли хешируются с индивидуальной солью через PBKDF2-HMAC-SHA256.
+- Подписанные токены доступа с ограниченным сроком действия.
+- Создание демонстрационного заказа и личная история заказов.
+- Стоимость заказа рассчитывается сервером по актуальным ценам каталога.
+- Проверки API через pytest.
 
 ## Стек
-- Frontend: React, TypeScript, Vite
-- Backend: Python, FastAPI
-- Локальная разработка: SQLite-ready architecture (database layer will be added in the next milestone)
 
-## Запуск frontend
+- Frontend: React, TypeScript, Vite, Vitest.
+- Backend: Python, FastAPI, SQLAlchemy, Pydantic.
+- Database: SQLite / PostgreSQL.
+- CI: GitHub Actions.
+
+## Локальный запуск
+
+### 1. Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+API: http://localhost:8000  
+Swagger: http://localhost:8000/docs
+
+### 2. Frontend
+
+В отдельном терминале:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-## Запуск backend
-```bash
-cd backend
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+Frontend: http://localhost:5173
+
+Для отдельного адреса API можно создать `frontend/.env.local`:
+
+```env
+VITE_API_URL=http://localhost:8000
 ```
 
-Frontend: http://localhost:5173  
-API: http://localhost:8000  
-API docs: http://localhost:8000/docs
+### 3. Backend environment
 
-> Проект демонстрационный: платежи не подключены, оформление заказа будет симулироваться.
+Скопируйте `backend/.env.example` в `backend/.env` и задайте значения в окружении процесса:
+
+- `DATABASE_URL` — строка подключения SQLAlchemy.
+- `CORS_ORIGINS` — разрешённые origin через запятую.
+- `SECRET_KEY` — длинный случайный секрет для подписи токенов. Не используйте примерный или локальный ключ в публичном развёртывании.
+
+## Основные API routes
+
+| Method | Endpoint | Назначение |
+|---|---|---|
+| GET | `/api/health` | Проверка состояния API |
+| GET | `/api/products` | Каталог, поиск, фильтры, сортировка |
+| GET | `/api/products/{id}` | Карточка товара |
+| POST | `/api/auth/register` | Регистрация |
+| POST | `/api/auth/login` | Вход |
+| GET | `/api/auth/me` | Профиль текущего пользователя |
+| POST | `/api/orders` | Создать демонстрационный заказ |
+| GET | `/api/orders` | История заказов пользователя |
+
+Защищённые маршруты принимают заголовок `Authorization: Bearer <token>`.
+
+## Проверки
+
+```bash
+# Frontend
+cd frontend
+npm run typecheck
+npm test
+npm run build
+
+# Backend
+cd backend
+PYTHONPATH=. pytest -q
+```
+
+GitHub Actions запускает frontend typecheck, тесты и production build, а также backend tests.
+
+## Важные ограничения
+
+- Оплата не подключена. Заказы являются демонстрационными и не инициируют транзакции.
+- Текущий checkout UI пока не связан с API создания заказа.
+- Административная панель и управление каталогом будут отдельным этапом.
+- Для production потребуются отдельные настройки безопасности, секретов, rate limiting, email verification и HTTPS.
