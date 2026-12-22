@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -34,7 +36,7 @@ def test_missing_product_returns_404():
 
 def test_registration_login_and_order_history():
     with TestClient(app) as client:
-        email = "velmora-test@example.com"
+        email = f"velmora-{uuid4().hex}@example.com"
         registered = client.post("/api/auth/register", json={
             "name": "Test Buyer", "email": email, "password": "secure-pass-123"
         })
@@ -70,7 +72,7 @@ def test_orders_require_authentication():
 
 def test_duplicate_registration_is_rejected():
     with TestClient(app) as client:
-        payload = {"name": "Another Buyer", "email": "duplicate@example.com", "password": "secure-pass-123"}
+        payload = {"name": "Another Buyer", "email": f"duplicate-{uuid4().hex}@example.com", "password": "secure-pass-123"}
         first = client.post("/api/auth/register", json=payload)
         second = client.post("/api/auth/register", json=payload)
     assert first.status_code == 201
@@ -79,10 +81,11 @@ def test_duplicate_registration_is_rejected():
 
 
 def test_admin_catalog_management(monkeypatch):
-    monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
+    admin_email = f"admin-{uuid4().hex}@example.com"
+    monkeypatch.setenv("ADMIN_EMAILS", admin_email)
     with TestClient(app) as client:
         auth = client.post("/api/auth/register", json={
-            "name": "Store Admin", "email": "admin@example.com", "password": "secure-pass-123"
+            "name": "Store Admin", "email": admin_email, "password": "secure-pass-123"
         })
         headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
 
@@ -107,7 +110,7 @@ def test_regular_user_cannot_access_admin_routes(monkeypatch):
     monkeypatch.setenv("ADMIN_EMAILS", "someone-else@example.com")
     with TestClient(app) as client:
         auth = client.post("/api/auth/register", json={
-            "name": "Regular Buyer", "email": "regular-buyer@example.com", "password": "secure-pass-123"
+            "name": "Regular Buyer", "email": f"regular-{uuid4().hex}@example.com", "password": "secure-pass-123"
         })
         headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
         response = client.get("/api/admin/orders", headers=headers)
