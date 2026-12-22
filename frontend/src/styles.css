@@ -9,3 +9,5 @@
 
 
 .admin-section{border-top:1px solid var(--line);margin-top:30px;padding-top:24px}.admin-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}.admin-heading h3{font-family:var(--serif);font-size:21px;font-weight:500;margin:6px 0}.admin-product-form{display:grid;gap:10px;padding:15px;background:#eeece5;margin:15px 0 25px}.admin-product-form>strong{font-size:11px;font-weight:600}.admin-product-form input,.admin-product-form select,.admin-product-form textarea{width:100%;border:1px solid var(--line);background:#fffdfa;padding:11px;font:inherit;font-size:11px;color:var(--ink);resize:vertical}.admin-product-form .primary-button{width:100%;justify-content:space-between}.admin-section .text-link{border:0;background:none;cursor:pointer}
+
+.admin-form-actions{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.admin-form-actions .primary-button{width:100%;justify-content:space-between}.admin-delete-button{border:1px solid #c9aaa1;background:transparent;color:#93695e;padding:12px;font:inherit;font-size:10px;cursor:pointer}.admin-delete-button:hover{background:#f1e4df}
