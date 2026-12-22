@@ -18,6 +18,9 @@ describe("Velmora storefront", () => {
 
   it("registers a customer and opens the authenticated account", async () => {
     vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.includes("/api/auth/me")) {
+        return Promise.resolve({ ok: true, json: async () => ({ id: 7, name: "Тестовый покупатель", email: "test@example.com" }) });
+      }
       if (url.includes("/api/auth/register")) {
         return Promise.resolve({
           ok: true,
