@@ -31,6 +31,13 @@ describe("Velmora storefront", () => {
     expect(screen.getAllByRole("button", { name: "Убрать из избранного" }).length).toBeGreaterThan(0);
   });
 
+  it("disables checkout when the cart is empty", () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Корзина" }));
+    expect(screen.getByRole("button", { name: /перейти к оформлению/i })).toHaveProperty("disabled", true);
+  });
+
   it("creates a demo order from the authenticated cart", async () => {
     localStorage.setItem("velmora_token", "test-token");
     const fetchMock = vi.fn((url: string, options?: RequestInit) => {
