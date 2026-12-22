@@ -125,7 +125,7 @@ cd backend
 PYTHONPATH=. pytest -q
 ```
 
-GitHub Actions запускает frontend typecheck, тесты и production build, backend tests, проверку Docker Compose и сборку обоих контейнеров.
+GitHub Actions запускает frontend typecheck, тесты и production build, backend tests, проверку Docker Compose, сборку контейнеров и smoke-тест полного стека: запускает PostgreSQL, API и frontend, затем проверяет health endpoint, каталог и HTTP-ответ storefront.
 
 ## Важные ограничения
 
