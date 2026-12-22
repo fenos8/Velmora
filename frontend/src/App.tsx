@@ -320,7 +320,7 @@ export default function App() {
               <div className={'product-image ' + product.tone} onClick={() => setSelected(product)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(product)}>
                 <img src={product.image} alt={product.name} loading="lazy" />
                 {product.tag && <span className="product-tag">{product.tag}</span>}
-                <button className={favorites.includes(product.id) ? 'favorite-button is-favorite' : 'favorite-button'} aria-label="Добавить в избранное" onClick={(e) => { e.stopPropagation(); setFavorites((current) => current.includes(product.id) ? current.filter((id) => id !== product.id) : [...current, product.id]); }}><Heart size={17} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
+                <button className={favorites.includes(product.id) ? 'favorite-button is-favorite' : 'favorite-button'} aria-label={favorites.includes(product.id) ? "Убрать из избранного" : "Добавить в избранное"} onClick={(e) => { e.stopPropagation(); setFavorites((current) => current.includes(product.id) ? current.filter((id) => id !== product.id) : [...current, product.id]); }}><Heart size={17} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
                 <span className="quick-view">Быстрый просмотр <ArrowRight size={14} /></span>
               </div>
               <div className="product-info"><div><span className="product-category">{product.category}</span><h3>{product.name}</h3></div><div className="price-block"><strong>{money(product.price)}</strong>{product.oldPrice && <del>{money(product.oldPrice)}</del>}</div></div>
