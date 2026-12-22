@@ -31,11 +31,13 @@ describe("Velmora storefront", () => {
     expect(screen.getAllByRole("button", { name: "Убрать из избранного" }).length).toBeGreaterThan(0);
   });
 
-  it("disables checkout when the cart is empty", () => {
+  it("shows the empty-cart state without a checkout action", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Корзина" }));
-    expect(screen.getByRole("button", { name: /перейти к оформлению/i })).toHaveProperty("disabled", true);
+    expect(screen.getByText("Пока здесь пусто")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /перейти к оформлению/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /перейти к покупкам/i })).toBeTruthy();
   });
 
   it("creates a demo order from the authenticated cart", async () => {
