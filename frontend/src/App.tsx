@@ -78,6 +78,8 @@ export default function App() {
   const [editingPrice, setEditingPrice] = useState(String(fallbackProducts[0].price));
   const [editingDescription, setEditingDescription] = useState(fallbackProducts[0].description);
   const [accountMessage, setAccountMessage] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
   const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -99,6 +101,8 @@ export default function App() {
 
   const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (authBusy) return;
+    setAuthBusy(true);
     setAccountMessage('');
     try {
       const response = await fetch(`${apiBase}/api/auth/${authMode === 'register' ? 'register' : 'login'}`, {
@@ -117,6 +121,8 @@ export default function App() {
       setAuthPassword('');
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка соединения с API');
+    } finally {
+      setAuthBusy(false);
     }
   };
 
@@ -202,12 +208,14 @@ export default function App() {
   };
 
   const checkout = async () => {
+    if (checkoutBusy || cartCount === 0) return;
     if (!authToken) {
       setCartOpen(false);
       setAccountOpen(true);
       setAccountMessage('Войдите или зарегистрируйтесь, чтобы оформить демонстрационный заказ.');
       return;
     }
+    setCheckoutBusy(true);
     try {
       const response = await fetch(`${apiBase}/api/orders`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
@@ -222,6 +230,8 @@ export default function App() {
       await loadOrders();
     } catch (error) {
       setAccountMessage(error instanceof Error ? error.message : 'Ошибка оформления заказа');
+    } finally {
+      setCheckoutBusy(false);
     }
   };
 
@@ -339,7 +349,7 @@ export default function App() {
       <footer id="footer"><a className="wordmark" href="#top">velmora<span>.</span></a><p>Вещи со смыслом. Пространство для жизни.</p><span>© 2026 VELMORA</span></footer>
 
       {cartOpen && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setCartOpen(false)}><aside className="cart-drawer"><div className="drawer-heading"><div><span className="eyebrow">ВАШ ВЫБОР</span><h2>Корзина <span>({cartCount})</span></h2></div><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Закрыть"><X /></button></div>
-        {cartCount === 0 ? <div className="cart-empty"><ShoppingBag size={35} /><p>Пока здесь пусто</p><button className="text-link" onClick={() => setCartOpen(false)}>Перейти к покупкам <ArrowRight size={15} /></button></div> : <><div className="cart-items">{products.filter((p) => cart[p.id]).map((p) => <div className="cart-item" key={p.id}><img src={p.image} alt="" /><div className="cart-item-info"><strong>{p.name}</strong><span>{money(p.price)}</span><div className="quantity"><button onClick={() => change(p.id, -1)} aria-label="Уменьшить"><Minus size={13} /></button><span>{cart[p.id]}</span><button onClick={() => change(p.id, 1)} aria-label="Увеличить"><Plus size={13} /></button></div></div><strong>{money(p.price * cart[p.id])}</strong></div>)}</div><div className="cart-summary"><div><span>Итого</span><strong>{money(cartTotal)}</strong></div><button className="primary-button checkout-button" onClick={() => void checkout()}>Перейти к оформлению <ArrowRight size={16} /></button><small>Оплата не подключена — это демонстрационный проект.</small></div></>}
+        {cartCount === 0 ? <div className="cart-empty"><ShoppingBag size={35} /><p>Пока здесь пусто</p><button className="text-link" onClick={() => setCartOpen(false)}>Перейти к покупкам <ArrowRight size={15} /></button></div> : <><div className="cart-items">{products.filter((p) => cart[p.id]).map((p) => <div className="cart-item" key={p.id}><img src={p.image} alt="" /><div className="cart-item-info"><strong>{p.name}</strong><span>{money(p.price)}</span><div className="quantity"><button onClick={() => change(p.id, -1)} aria-label="Уменьшить"><Minus size={13} /></button><span>{cart[p.id]}</span><button onClick={() => change(p.id, 1)} aria-label="Увеличить"><Plus size={13} /></button></div></div><strong>{money(p.price * cart[p.id])}</strong></div>)}</div><div className="cart-summary"><div><span>Итого</span><strong>{money(cartTotal)}</strong></div><button className="primary-button checkout-button" onClick={() => void checkout()} disabled={checkoutBusy || cartCount === 0}>Перейти к оформлению <ArrowRight size={16} /></button><small>Оплата не подключена — это демонстрационный проект.</small></div></>}
       </aside></div>}
 
       {accountOpen && <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setAccountOpen(false)}><section className="account-panel">
@@ -350,7 +360,7 @@ export default function App() {
             {authMode === 'register' && <label>Ваше имя<input required minLength={2} maxLength={80} value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Имя" /></label>}
             <label>Email<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="name@example.com" /></label>
             <label>Пароль<input required minLength={8} type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Не менее 8 символов" /></label>
-            <button className="primary-button" type="submit">{authMode === 'register' ? 'Создать аккаунт' : 'Войти'} <ArrowRight size={16} /></button>
+            <button className="primary-button" type="submit" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'register' ? 'Создать аккаунт' : 'Войти'} <ArrowRight size={16} /></button>
           </form>
         </> : <><div className="account-actions"><button className="text-link" onClick={() => void loadOrders()}>Обновить историю заказов <ArrowRight size={15} /></button><button className="text-link" onClick={() => { localStorage.removeItem('velmora_token'); setAuthToken(''); setAccountName(''); setAccountEmail(''); setOrders([]); setAdminOrders([]); setAccountMessage('Вы вышли из аккаунта.'); }}>Выйти</button></div>
           {isAdmin && <section className="admin-section"><div className="admin-heading"><span className="eyebrow">УПРАВЛЕНИЕ МАГАЗИНОМ</span><h3>Панель администратора</h3></div>
