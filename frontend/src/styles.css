@@ -16,3 +16,13 @@
 /* Clear feedback for actions that are temporarily unavailable. */
 button:disabled{opacity:.55;cursor:not-allowed;filter:saturate(.65)}
 button:disabled:hover{transform:none}
+
+
+/* Keep the compact header usable on narrow phones. */
+@media(max-width:390px){
+  .header{padding:0 4%}
+  .wordmark{font-size:24px}
+  .header-actions{gap:8px}
+  .search-box{width:90px}
+  .search-box input{width:100%;min-width:0}
+}
