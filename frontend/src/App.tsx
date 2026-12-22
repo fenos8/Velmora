@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Heart, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 
 type Product = {
@@ -13,7 +13,7 @@ type Product = {
   tone: string;
 };
 
-const products: Product[] = [
+const fallbackProducts: Product[] = [
   { id: 1, name: 'Керамическая ваза Forma', category: 'Для дома', price: 3490, oldPrice: 4290, description: 'Фактурная керамика и спокойный силуэт. Подходит для сухоцветов и как самостоятельный объект.', image: 'https://images.unsplash.com/photo-1578500494198-246f612d3b3d?auto=format&fit=crop&w=900&q=85', tag: 'Бестселлер', tone: 'sand' },
   { id: 2, name: 'Сумка Everyday', category: 'Аксессуары', price: 5890, description: 'Вместительная сумка на каждый день из плотного текстиля с лаконичной фурнитурой.', image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=900&q=85', tag: 'Новинка', tone: 'clay' },
   { id: 3, name: 'Настольная лампа Arc', category: 'Для дома', price: 7290, description: 'Мягкий направленный свет и выразительная геометрия для уютного вечера.', image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=85', tone: 'olive' },
@@ -28,6 +28,8 @@ const categories = ['Все товары', 'Для дома', 'Аксессуа�
 const money = (value: number) => new Intl.NumberFormat('ru-RU').format(value) + ' ₽';
 
 export default function App() {
+  const [products, setProducts] = useState<Product[]>(fallbackProducts);
+  const [apiStatus, setApiStatus] = useState<'loading' | 'connected' | 'fallback'>('loading');
   const [category, setCategory] = useState('Все товары');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('popular');
@@ -36,6 +38,30 @@ export default function App() {
   const [favorites, setFavorites] = useState<number[]>([]);
   const [selected, setSelected] = useState<Product | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+    fetch(`${baseUrl}/api/products`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('API unavailable');
+        return response.json();
+      })
+      .then((items: Array<{ id: number; name: string; category: string; price: number; description: string }>) => {
+        if (!Array.isArray(items)) throw new Error('Invalid API response');
+        const mapped = items.map((item) => {
+          const fallback = fallbackProducts.find((product) => product.id === item.id);
+          return { ...fallback, ...item, image: fallback?.image || fallbackProducts[0].image, tone: fallback?.tone || 'sand' } as Product;
+        });
+        setProducts(mapped);
+        setApiStatus('connected');
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        setApiStatus('fallback');
+      });
+    return () => controller.abort();
+  }, []);
 
   const visible = useMemo(() => {
     const filtered = products.filter((p) => (category === 'Все товары' || p.category === category) && (p.name + ' ' + p.category).toLowerCase().includes(query.toLowerCase()));
@@ -98,6 +124,7 @@ export default function App() {
             <span className="product-total">{visible.length.toString().padStart(2, '0')} ПРЕДМЕТА</span>
           </div>
           <div className="catalog-toolbar">
+            <span className="api-status" aria-live="polite">{apiStatus === 'connected' ? 'Каталог синхронизирован' : apiStatus === 'loading' ? 'Загружаем каталог…' : 'Демо-каталог · API недоступен'}</span>
             <div className="category-list">{categories.map((item) => <button key={item} className={category === item ? 'category active' : 'category'} onClick={() => setCategory(item)}>{item}</button>)}</div>
             <label className="sort-control"><SlidersHorizontal size={15} /><select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка"><option value="popular">По популярности</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select><ChevronDown size={14} /></label>
           </div>
