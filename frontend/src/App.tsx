@@ -47,7 +47,7 @@ export default function App() {
   const [accountName, setAccountName] = useState('');
   const [accountMessage, setAccountMessage] = useState('');
   const [orders, setOrders] = useState<Array<{id:number;total:number;status:string;created_at:number;items:Array<{product_name:string;quantity:number}>}>>([]);
-  const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\\/$/, '');
+  const apiBase = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
   useEffect(() => {
     if (!authToken) return;
