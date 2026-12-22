@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowRight, Check, ChevronDown, Heart, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Heart, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 
 type Product = {
   id: number;
@@ -102,7 +102,7 @@ export default function App() {
             <label className="sort-control"><SlidersHorizontal size={15} /><select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка"><option value="popular">По популярности</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select><ChevronDown size={14} /></label>
           </div>
           <div className="product-grid">
-            {visible.map((product, index) => <article className="product-card" key={product.id}>
+            {visible.map((product) => <article className="product-card" key={product.id}>
               <div className={'product-image ' + product.tone} onClick={() => setSelected(product)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(product)}>
                 <img src={product.image} alt={product.name} loading="lazy" />
                 {product.tag && <span className="product-tag">{product.tag}</span>}
