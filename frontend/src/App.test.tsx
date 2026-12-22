@@ -31,6 +31,32 @@ describe("Velmora storefront", () => {
     expect(screen.getAllByRole("button", { name: "Убрать из избранного" }).length).toBeGreaterThan(0);
   });
 
+  it("creates a demo order from the authenticated cart", async () => {
+    localStorage.setItem("velmora_token", "test-token");
+    const fetchMock = vi.fn((url: string, options?: RequestInit) => {
+      if (url.includes("/api/auth/me")) {
+        return Promise.resolve({ ok: true, json: async () => ({ id: 9, name: "Покупатель", email: "buyer@example.com" }) });
+      }
+      if (url.endsWith("/api/products")) return Promise.reject(new Error("use demo catalog"));
+      if (url.endsWith("/api/orders") && options?.method === "POST") {
+        return Promise.resolve({ ok: true, json: async () => ({ id: 55, total: 3490, status: "created", created_at: 1760000000, items: [] }) });
+      }
+      if (url.endsWith("/api/orders")) return Promise.resolve({ ok: true, json: async () => [] });
+      return Promise.reject(new Error("unexpected request"));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(screen.getAllByRole("button", { name: /добавить в корзину/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Корзина" }));
+    fireEvent.click(screen.getByRole("button", { name: /перейти к оформлению/i }));
+    await waitFor(() => expect(screen.getByText(/Заказ №55 сохранён/i)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/orders"),
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(JSON.parse(localStorage.getItem("velmora_cart") || "{}")).toEqual({});
+  });
+
   it("registers a customer and opens the authenticated account", async () => {
     vi.stubGlobal("fetch", vi.fn((url: string) => {
       if (url.includes("/api/auth/me")) {
